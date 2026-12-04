@@ -13,16 +13,36 @@ from .inventory import router as inventory_router
 from .observability import install
 from .public import router
 
+try:
+    from .catalog_and_sales import router as catalog_sales_router
+except ImportError:
+    from backend.catalog_and_sales import router as catalog_sales_router
+
 
 @asynccontextmanager
-async def lifespan(app):
+async def lifespan(app: FastAPI):
     yield
     engine().dispose()
 
 
 app = FastAPI(title="Construction CRM", lifespan=lifespan)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings().cors_origins,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-Company-Id"],
+)
+
+install(app)
+
 app.include_router(router)
 app.include_router(catalog_router)
+app.include_router(auth_router)
+app.include_router(crm_router)
+app.include_router(inventory_router)
+app.include_router(catalog_sales_router)
 
 
 @app.get("/health")
@@ -38,15 +58,3 @@ def ready():
     except Exception:
         raise HTTPException(503, "Database unavailable") from None
     return {"status": "ready"}
-
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=settings().cors_origins,
-    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-    allow_headers=["Authorization", "Content-Type"],
-)
-install(app)
-app.include_router(auth_router)
-app.include_router(crm_router)
-app.include_router(inventory_router)
